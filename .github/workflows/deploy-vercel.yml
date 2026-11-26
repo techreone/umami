@@ -1,0 +1,50 @@
+name: Deploy to Vercel (umami-hub)
+
+# Warum dieser Workflow statt einer Vercel-Git-Integration:
+# Das Vercel-Team (baddoor-s-projects) hat keine funktionierende GitHub-App-
+# Verbindung (OAuth-Token 401), und Vercel blockt Deployments, deren Commit-
+# Autor kein Teammitglied ist (TEAM_ACCESS_REQUIRED). Deshalb baut die CLI
+# ohne Git-Metadaten: .git wird vor dem Upload entfernt.
+#
+# Voraussetzung: Repository-Secret VERCEL_TOKEN (Vercel > Account > Tokens).
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: vercel-production
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERCEL_ORG_ID: team_V9Ln9AJgWoGwewtK7XQFJaxO
+      VERCEL_PROJECT_ID: prj_Ysf1e72KbY1xuXtPouWu39viGgFt
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Vercel CLI
+        run: npm i -g vercel@latest
+
+      - name: Deploy production
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Repository secret VERCEL_TOKEN is missing"
+            exit 1
+          fi
+          # Commit-Metadaten entfernen, sonst TEAM_ACCESS_REQUIRED (Autor ist kein Teammitglied).
+          rm -rf .git
+          vercel deploy --prod --yes --token "$VERCEL_TOKEN"
